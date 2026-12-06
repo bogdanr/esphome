@@ -653,6 +653,10 @@ void VoiceAssistant::set_state_(State state) {
   State old_state = this->state_;
   this->state_ = state;
   if (state == State::IDLE && this->lender_ != nullptr) {
+    if (this->api_client_ == nullptr) {
+      // The borrower left before its run ended, so on_end has yet to tell the automations that it is over
+      this->defer([this]() { this->end_trigger_.trigger(); });
+    }
     this->api_client_ = this->lender_;
     this->lender_ = nullptr;
   }
