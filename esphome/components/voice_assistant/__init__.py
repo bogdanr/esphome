@@ -420,5 +420,5 @@ automation.register_apply_condition(
 automation.register_apply_condition(
     "voice_assistant.connected",
     VOICE_ASSISTANT_ACTION_SCHEMA,
-    "get_api_connection() != nullptr",
+    "get_subscriber() != nullptr",
 )

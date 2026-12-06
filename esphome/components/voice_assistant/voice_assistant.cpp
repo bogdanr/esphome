@@ -581,6 +581,16 @@ void VoiceAssistant::write_speaker_() {
 
 void VoiceAssistant::client_subscription(api::APIConnection *client, bool subscribe) {
   if (!subscribe) {
+    if (this->lender_ != nullptr && client == this->api_client_) {
+      // The borrower left: loop() ends its run, and set_state_() hands the device back
+      this->api_client_ = nullptr;
+      return;
+    }
+    if (client == this->lender_) {
+      // The subscribed client left during a loan, which ends with it
+      this->api_client_ = this->lender_;
+      this->lender_ = nullptr;
+    }
     if (this->api_client_ == nullptr || client != this->api_client_) {
       ESP_LOGE(TAG, "Client attempting to unsubscribe that is not the current API Client");
       return;
@@ -642,6 +652,10 @@ static const LogString *voice_assistant_state_to_string(State state) {
 void VoiceAssistant::set_state_(State state) {
   State old_state = this->state_;
   this->state_ = state;
+  if (state == State::IDLE && this->lender_ != nullptr) {
+    this->api_client_ = this->lender_;
+    this->lender_ = nullptr;
+  }
   ESP_LOGD(TAG, "State changed from %s to %s", LOG_STR_ARG(voice_assistant_state_to_string(old_state)),
            LOG_STR_ARG(voice_assistant_state_to_string(state)));
 }
@@ -1135,9 +1149,20 @@ void VoiceAssistant::timer_tick_() {
   this->timer_tick_trigger_.trigger(this->timers_);
 }
 
-void VoiceAssistant::on_announce(const api::VoiceAssistantAnnounceRequest &msg) {
+void VoiceAssistant::on_announce(api::APIConnection *client, const api::VoiceAssistantAnnounceRequest &msg) {
 #ifdef USE_MEDIA_PLAYER
   if (this->media_player_ != nullptr) {
+    if (client != this->api_client_) {
+      // A client other than the subscribed one may announce while the device is idle. It stands in for the
+      // subscribed client until the device is idle again, so a conversation it starts is its own.
+      if (this->api_client_ == nullptr || this->lender_ != nullptr || this->state_ != State::IDLE) {
+        api::VoiceAssistantAnnounceFinished refused;
+        client->send_message(refused);
+        return;
+      }
+      this->lender_ = this->api_client_;
+      this->api_client_ = client;
+    }
     this->tts_start_trigger_.trigger(msg.text);
 
     this->media_player_response_state_ = MediaPlayerResponseState::URL_SENT;
