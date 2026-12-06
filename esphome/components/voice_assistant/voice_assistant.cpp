@@ -304,6 +304,8 @@ void VoiceAssistant::handle_channel_stall_(size_t available, size_t available2) 
 void VoiceAssistant::loop() {
   if (this->api_client_ == nullptr && this->state_ != State::IDLE && this->state_ != State::STOP_MICROPHONE &&
       this->state_ != State::STOPPING_MICROPHONE) {
+    // Before set_state_(), which can put back a subscribed client that this run was not for
+    this->signal_stop_();
     if (this->mic_source_->is_running() || (this->mic_source2_ && this->mic_source2_->is_running()) ||
         this->state_ == State::STARTING_MICROPHONE) {
       this->set_state_(State::STOP_MICROPHONE, State::IDLE);
@@ -311,7 +313,6 @@ void VoiceAssistant::loop() {
       this->set_state_(State::IDLE, State::IDLE);
     }
     this->continuous_ = false;
-    this->signal_stop_();
     this->clear_buffers_();
     return;
   }
