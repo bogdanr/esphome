@@ -246,6 +246,8 @@ class VoiceAssistant final : public Component {
   void cancel_response_();
   bool start_udp_socket_();
   void signal_stop_();
+  /// Put the subscribed client back after another client borrowed the device for an announcement
+  void end_loan_();
   void start_playback_timeout_(uint32_t timeout_ms);
 
   // Drains the exposed microphone audio and sends it to Home Assistant over the API in one loop() pass.
@@ -282,6 +284,10 @@ class VoiceAssistant final : public Component {
   api::APIConnection *api_client_{nullptr};
   // Set while api_client_ is a client that borrows the device: the subscribed client, which gets it back
   api::APIConnection *lender_{nullptr};
+  // The subscribed client's conversation ID during a loan
+  std::string lender_conversation_id_;
+  // Whether a run was asked of the borrower that has not ended with a RUN_END
+  bool loan_end_owed_{false};
 
   std::vector<Timer> timers_;
   void timer_tick_();
